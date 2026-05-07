@@ -182,8 +182,8 @@
       statusText.style.color = "#f39c12";
 
       try {
-        const timestamp = new Date().toISOString();
-        const consentMessage = `Patient Name: ${name}\nReason: ${reason}\nDate & Time: ${timestamp}`;
+        const timestamp = Date.now(); // Numeric timestamp for session gating
+        const consentMessage = `Patient Name: ${name}\nReason: ${reason}\nDate & Time: ${new Date(timestamp).toLocaleString()}`;
 
         const signature = await signer.signMessage(consentMessage);
 

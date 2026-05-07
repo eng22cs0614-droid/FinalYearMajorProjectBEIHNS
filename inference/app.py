@@ -4,15 +4,15 @@ import logging
 import numpy as np
 import torch
 import boto3
-from inference.train_lstm_autoencoder import LSTM_AE
+from train_lstm_autoencoder import LSTM_AE
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Config from environment variables
-ANOMALY_THRESH = float(os.environ.get("ANOMALY_THRESH", 15.0))
-FEATURE_THRESH = float(os.environ.get("FEATURE_THRESH", 2.0))
+# Config from environment variables (Lowered for easier demo triggering)
+ANOMALY_THRESH = float(os.environ.get("ANOMALY_THRESH", 5.0))
+FEATURE_THRESH = float(os.environ.get("FEATURE_THRESH", 1.0))
 SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
 
 SEQ_LEN = 32
@@ -76,8 +76,13 @@ def handler(event, context):
 
         is_anom = score > ANOMALY_THRESH
         triggered_features = []
+        most_critical_feature = "Unknown"
 
         if is_anom:
+            # Find the index of the feature that deviated the most
+            max_err_idx = np.argmax(feature_errors)
+            most_critical_feature = NUMERIC_COLS[max_err_idx].replace("_", " ").title()
+            
             for i, err in enumerate(feature_errors):
                 if err > FEATURE_THRESH:
                     triggered_features.append(NUMERIC_COLS[i])
@@ -90,19 +95,22 @@ def handler(event, context):
         if is_anom and not previous_state and SNS_TOPIC_ARN:
             try:
                 sns = boto3.client("sns")
+                # Professional Medical Alert Message
                 message = (
-                    f"⚠️ HEALTHCARE ALERT ⚠️\n\n"
+                    f"🚨 HEALTHCARE CRITICAL ALERT 🚨\n\n"
                     f"Patient: {patient_name}\n"
-                    f"Time: {timestamp}\n"
-                    f"Status: Vitals crossed safe thresholds (Score: {score:.2f})\n"
-                    f"Triggered Vitals: {', '.join(triggered_features)}\n"
+                    f"Timeline: Record #{timestamp} (Time Elapsed: {timestamp}s)\n"
+                    f"Primary Concern: Abnormal {most_critical_feature} detected.\n\n"
+                    f"Clinical Observation: The system has detected a significant deviation in the patient's {most_critical_feature} "
+                    f"from their historical baseline. Immediate clinical review is recommended.\n\n"
+                    f"--- BEIHNS Blockchain-Enabled Healthcare System ---"
                 )
                 sns.publish(
                     TopicArn=SNS_TOPIC_ARN,
                     Message=message,
-                    Subject="Healthcare Anomaly Alert"
+                    Subject=f"CRITICAL VITAL ALERT: {patient_name}"
                 )
-                logger.info(f"SNS alert sent for {patient_name} at timestamp {timestamp}")
+                logger.info(f"SNS alert sent for {patient_name} at index {timestamp}")
             except Exception as e:
                 logger.error(f"Failed to send SNS alert: {e}")
 
@@ -110,7 +118,8 @@ def handler(event, context):
             "score": score,
             "is_anomaly": bool(is_anom),
             "triggered_features": triggered_features,
-            "timestamp": timestamp
+            "timestamp": timestamp,
+            "most_critical": most_critical_feature
         }
 
         logger.info(f"Inference result: {json.dumps(result)}")

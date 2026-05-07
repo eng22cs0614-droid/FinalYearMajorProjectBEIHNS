@@ -57,7 +57,11 @@ for msg in consumer:
 
         try:
             response = requests.post(LAMBDA_URL, json=payload)
-            response.raise_for_status()
+            
+            # If the Brain returns an error, let's see what it is
+            if response.status_code != 200:
+                print(f"❌ Brain Error ({response.status_code}): {response.text}")
+                continue
 
             outer = response.json()
             result = json.loads(outer["body"])
@@ -66,14 +70,14 @@ for msg in consumer:
 
             if current_state and not previous_state:
                 timestamp = data.get("timestamp", "unknown")
-                triggered = result.get("triggered_features", [])
+                most_critical = result.get("most_critical", "Unknown")
 
                 logger.warning(
-                    f"Anomaly detected! Score: {result.get('score'):.2f} | "
-                    f"Features: {', '.join(result.get('triggered_features', []))}"
+                    f"\n🚨 [CRITICAL ALERT] Anomaly detected at Record #{timestamp}!"
                 )
+                logger.warning(f"   Primary Trigger: Abnormal {most_critical}\n")
 
             previous_state = current_state
 
         except Exception as e:
-            print("Error calling Lambda:", e)
+            print(f"Error calling Brain: {e}")

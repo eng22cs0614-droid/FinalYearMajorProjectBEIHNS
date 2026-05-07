@@ -26,17 +26,21 @@ async function run() {
 
   let consented = false;
   let patientName = "Unknown";
+  const sessionStartTime = Date.now(); // Mark the exact time this service started
+
   while (!consented) {
     try {
-      const response = await axios.get(`${CONSENT_API}/${MOCK_WALLET}`);
+      // Pass 'since' parameter to ignore old records in MongoDB
+      const response = await axios.get(`${CONSENT_API}/${MOCK_WALLET}?since=${sessionStartTime}`);
+      
       if (response.data.success && response.data.consent) {
         consented = true;
         patientName = response.data.patientName || "Unknown";
         console.log('✅ [PRIVACY KEY UNLOCKED]');
-        console.log('🔗 Verified Blockchain Consent Record Found.');
-        console.log(`👤 Patient: ${patientName}`);
+        console.log('🔗 Verified FRESH On-Chain Consent Record Found.');
+        console.log(`👤 Patient Identity: ${patientName}`);
       } else {
-
+        // Still waiting...
         await new Promise(resolve => setTimeout(resolve, 2000));
       }
     } catch (err) {

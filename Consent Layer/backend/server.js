@@ -112,7 +112,16 @@ app.post("/submit-consent", async (req, res) => {
 app.get("/verify-consent/:walletAddress", async (req, res) => {
   try {
     const { walletAddress } = req.params;
-    const consent = await Consent.findOne({ walletAddress });
+    const { since } = req.query; // Session start time filter
+
+    let query = { walletAddress };
+    if (since) {
+      // Only accept consent records created AFTER the Ingest service started
+      query.timestamp = { $gt: parseInt(since) };
+    }
+
+    // Find the latest consent for this wallet that matches the 'since' criteria
+    const consent = await Consent.findOne(query).sort({ timestamp: -1 });
 
     if (consent) {
       // Decrypt consent message to extract patient name
@@ -127,7 +136,7 @@ app.get("/verify-consent/:walletAddress", async (req, res) => {
 
       res.json({ success: true, consent: true, walletAddress, patientName });
     } else {
-      res.json({ success: true, consent: false, message: "No consent found for this wallet" });
+      res.json({ success: true, consent: false, message: "No fresh consent found for this session" });
     }
   } catch (err) {
     console.error(err);
@@ -140,10 +149,3 @@ app.get("/verify-consent/:walletAddress", async (req, res) => {
 app.listen(5000, () => {
   console.log("Backend running on http://localhost:5000");
 });
-
-
-
-
-console.log(
-  decrypt("ec1ec427f15bf858b543c3f6154bceab:62aad399ca3de323b500a0879fcba113c86e56b39718a503a7eb8faf4109cf84ad18736f58234395486ef6d24cff989601d2694699964bfd54dcfd2e99030229a81757e653273a7163aa3c8d0fb76110d91753550029f7a06e51356b94541d4f")
-);
